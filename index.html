@@ -1,363 +1,513 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Trophy, Gauge, CloudRain, Thermometer, Settings, FastForward, Flag, ChevronRight, User, Sun, List, Users, Timer } from 'lucide-react';
-
-const App = () => {
-  // --- Datos Base de la Parrilla 2025 ---
-  const initialGrid = [
-    { id: 'ver', name: 'Max Verstappen', team: 'Red Bull', points: 0, color: '#0600EF' },
-    { id: 'law', name: 'Liam Lawson', team: 'Red Bull', points: 0, color: '#0600EF' },
-    { id: 'ham', name: 'Lewis Hamilton', team: 'Ferrari', points: 0, color: '#DC0000', isUser: true },
-    { id: 'lec', name: 'Charles Leclerc', team: 'Ferrari', points: 0, color: '#DC0000', isUser: true },
-    { id: 'nor', name: 'Lando Norris', team: 'McLaren', points: 0, color: '#FF8700' },
-    { id: 'pia', name: 'Oscar Piastri', team: 'McLaren', points: 0, color: '#FF8700' },
-    { id: 'rus', name: 'George Russell', team: 'Mercedes', points: 0, color: '#00D2BE' },
-    { id: 'ant', name: 'Kimi Antonelli', team: 'Mercedes', points: 0, color: '#00D2BE' },
-    { id: 'alo', name: 'Fernando Alonso', team: 'Aston Martin', points: 0, color: '#006F62' },
-    { id: 'str', name: 'Lance Stroll', team: 'Aston Martin', points: 0, color: '#006F62' },
-    { id: 'gas', name: 'Pierre Gasly', team: 'Alpine', points: 0, color: '#0090FF' },
-    { id: 'doo', name: 'Jack Doohan', team: 'Alpine', points: 0, color: '#0090FF' },
-    { id: 'hul', name: 'Nico Hulkenberg', team: 'Sauber', points: 0, color: '#52E252' },
-    { id: 'bor', name: 'Gabriel Bortoleto', team: 'Sauber', points: 0, color: '#52E252' },
-    { id: 'tsu', name: 'Yuki Tsunoda', team: 'Racing Bulls', points: 0, color: '#0031FF' },
-    { id: 'had', name: 'Isack Hadjar', team: 'Racing Bulls', points: 0, color: '#0031FF' },
-    { id: 'oco', name: 'Esteban Ocon', team: 'Haas', points: 0, color: '#FFFFFF' },
-    { id: 'bea', name: 'Oliver Bearman', team: 'Haas', points: 0, color: '#FFFFFF' },
-    { id: 'alb', name: 'Alexander Albon', team: 'Williams', points: 0, color: '#005AFF' },
-    { id: 'sai', name: 'Carlos Sainz', team: 'Williams', points: 0, color: '#005AFF' },
-  ];
-
-  // --- Estados Globales ---
-  const [currentRace, setCurrentRace] = useState(1);
-  const totalRaces = 10;
-  const [seasonOver, setSeasonOver] = useState(false);
-  const [standings, setStandings] = useState(initialGrid);
-  
-  // --- Estados de Carrera ---
-  const [raceStarted, setRaceStarted] = useState(false);
-  const [raceFinished, setRaceFinished] = useState(false);
-  const [lap, setLap] = useState(1);
-  const totalLaps = 15;
-  const [weather, setWeather] = useState('Soleado');
-  const [trackCondition, setTrackCondition] = useState('Seco');
-  const [livePositions, setLivePositions] = useState([]);
-  const [lastRaceResults, setLastRaceResults] = useState([]);
-  const [messages, setMessages] = useState([{ text: "Sistema inicializado. Esperando semáforo.", type: "system" }]);
-
-  // --- Estado Específico Pilotos Usuario ---
-  const [userDrivers, setUserDrivers] = useState({
-    ham: { tireHealth: 100, tireType: 'Soft', engineMode: 'Balanceado' },
-    lec: { tireHealth: 100, tireType: 'Soft', engineMode: 'Balanceado' }
-  });
-
-  const pointsSystem = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
-
-  const addMessage = (text, type) => {
-    setMessages(prev => [{ text, type }, ...prev].slice(0, 5));
-  };
-
-  // Inicializar posiciones de carrera
-  const startNextRace = () => {
-    const shuffled = [...standings]
-      .sort(() => Math.random() - 0.5)
-      .map((d, i) => ({ ...d, currentPos: i + 1, gap: i * 1.2 }));
-    
-    setLivePositions(shuffled);
-    setLap(1);
-    setWeather('Soleado');
-    setTrackCondition('Seco');
-    setRaceStarted(true);
-    setRaceFinished(false);
-    setUserDrivers({
-      ham: { tireHealth: 100, tireType: 'Soft', engineMode: 'Balanceado' },
-      lec: { tireHealth: 100, tireType: 'Soft', engineMode: 'Balanceado' }
-    });
-    addMessage(`GP ${currentRace} de ${totalRaces} iniciado.`, "success");
-  };
-
-  const simulateLap = useCallback(() => {
-    if (lap >= totalLaps) {
-      const results = [...livePositions].sort((a, b) => a.currentPos - b.currentPos);
-      setLastRaceResults(results);
-      
-      // Actualizar tabla general
-      setStandings(prev => prev.map(driver => {
-        const result = results.find(r => r.id === driver.id);
-        const pts = pointsSystem[result.currentPos - 1] || 0;
-        return { ...driver, points: driver.points + pts };
-      }));
-
-      setRaceFinished(true);
-      setRaceStarted(false);
-      return;
-    }
-
-    setLap(prev => prev + 1);
-
-    // Cambio climático
-    if (Math.random() < 0.15) {
-      const w = ['Soleado', 'Nublado', 'Lluvia Ligera', 'Lluvia Intensa'][Math.floor(Math.random() * 4)];
-      setWeather(w);
-      setTrackCondition(w.includes('Lluvia') ? 'Mojado' : 'Seco');
-      addMessage(`Clima: ${w}`, "warning");
-    }
-
-    // Lógica de posiciones
-    setLivePositions(prev => {
-      let next = prev.map(d => {
-        let performance = Math.random() * 10;
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>F1 2025 Manager - Scuderia Ferrari Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
         
-        if (d.isUser) {
-          const uState = userDrivers[d.id];
-          if (uState.engineMode === 'Push') performance += 2;
-          if (uState.tireHealth < 30) performance -= 3;
-          const isCorrectTire = (trackCondition === 'Seco' && ['Soft', 'Medium', 'Hard'].includes(uState.tireType)) ||
-                                (trackCondition === 'Mojado' && ['Inter', 'Wet'].includes(uState.tireType));
-          if (!isCorrectTire) performance -= 6;
-          
-          // Desgaste
-          setUserDrivers(old => ({
-            ...old,
-            [d.id]: { ...old[d.id], tireHealth: Math.max(0, old[d.id].tireHealth - (uState.engineMode === 'Push' ? 8 : 5)) }
-          }));
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0a0a0a;
+            color: #f4f4f5;
+            overflow-x: hidden;
         }
 
-        return { ...d, perfScore: performance };
-      });
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #18181b;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #3f3f46;
+            border-radius: 10px;
+        }
 
-      // Reordenar basado en performance ligeramente aleatoria para simular adelantamientos
-      const sorted = [...next].sort((a, b) => (b.perfScore - (b.currentPos * 0.5)) - (a.perfScore - (a.currentPos * 0.5)));
-      return sorted.map((d, i) => ({ ...d, currentPos: i + 1 }));
-    });
+        .ferrari-gradient {
+            background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%);
+        }
 
-  }, [lap, livePositions, userDrivers, trackCondition]);
+        .glass-panel {
+            background: rgba(24, 24, 27, 0.8);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(63, 63, 70, 0.3);
+        }
 
-  const handlePitStop = (id, tire) => {
-    setUserDrivers(prev => ({
-      ...prev,
-      [id]: { ...prev[id], tireType: tire, tireHealth: 100 }
-    }));
-    setLivePositions(prev => prev.map(d => d.id === id ? { ...d, currentPos: Math.min(20, d.currentPos + 3) } : d));
-    addMessage(`${id === 'ham' ? 'Lewis' : 'Charles'} entra a boxes por ${tire}.`, "system");
-  };
+        .car-transition {
+            transition: all 1s cubic-bezier(0.4, 0, 0.2, 1);
+        }
 
-  // Cálculo de constructores
-  const constructorStandings = useMemo(() => {
-    const teams = {};
-    standings.forEach(d => {
-      teams[d.team] = (teams[d.team] || 0) + d.points;
-    });
-    return Object.entries(teams).map(([name, points]) => ({ name, points })).sort((a,b) => b.points - a.points);
-  }, [standings]);
+        @keyframes pulse-red {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        .animate-pulse-red {
+            animation: pulse-red 2s infinite;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
 
-  return (
-    <div className="min-h-screen bg-[#0a0a0a] text-zinc-100 p-4 md:p-8 font-sans">
-      {/* HUD Superior */}
-      <div className="max-w-7xl mx-auto flex flex-wrap justify-between items-center mb-6 bg-zinc-900/80 p-6 rounded-3xl border border-zinc-800 backdrop-blur-md shadow-2xl">
-        <div className="flex items-center gap-5">
-          <div className="w-14 h-14 bg-red-600 rounded-2xl flex items-center justify-center font-black italic text-2xl shadow-lg shadow-red-600/30">F1</div>
-          <div>
-            <h1 className="text-2xl font-black italic tracking-tighter uppercase">Scuderia <span className="text-red-600">Ferrari</span></h1>
-            <div className="flex items-center gap-3 mt-1">
-              <span className="text-[10px] bg-zinc-800 px-2 py-0.5 rounded text-zinc-400 font-bold uppercase tracking-widest">GP {currentRace}/10</span>
-              <span className="flex items-center gap-1 text-[10px] font-bold text-blue-400">
-                {trackCondition === 'Mojado' ? <CloudRain size={12}/> : <Sun size={12}/>} {weather.toUpperCase()}
-              </span>
-            </div>
-          </div>
-        </div>
-        
-        <div className="flex gap-12 mt-4 md:mt-0">
-          <div className="text-center">
-            <p className="text-[10px] text-zinc-500 font-black uppercase tracking-widest mb-1">Vuelta Actual</p>
-            <div className="flex items-center justify-center gap-2">
-              <Timer size={16} className="text-red-500" />
-              <p className="text-2xl font-black font-mono">{lap} <span className="text-xs text-zinc-600">/ {totalLaps}</span></p>
-            </div>
-          </div>
-          <div className="text-center">
-            <p className="text-[10px] text-zinc-500 font-black uppercase tracking-widest mb-1">Puntos Escudería</p>
-            <p className="text-2xl font-black text-yellow-500">{constructorStandings.find(t => t.name === 'Ferrari')?.points || 0}</p>
-          </div>
-        </div>
-      </div>
-
-      {!seasonOver ? (
-        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6">
-          
-          {/* Monitor de Tiempos (Live Positions) */}
-          <div className="lg:col-span-3 bg-zinc-900/40 rounded-3xl border border-zinc-800 overflow-hidden flex flex-col h-[700px]">
-            <div className="p-4 bg-zinc-800/50 border-b border-zinc-700 flex justify-between items-center">
-              <h3 className="text-[10px] font-black uppercase tracking-widest text-zinc-400">Timing Monitor</h3>
-              <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-            </div>
-            <div className="flex-1 overflow-y-auto p-2 space-y-1">
-              {livePositions.sort((a,b) => a.currentPos - b.currentPos).map((d, i) => (
-                <div key={d.id} className={`flex items-center justify-between p-2 rounded-lg text-[10px] ${d.isUser ? 'bg-red-600/20 border border-red-500/50' : 'bg-zinc-950/40'}`}>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono w-4 text-zinc-600">{i + 1}</span>
-                    <div className="w-1 h-3" style={{ backgroundColor: d.color }}></div>
-                    <span className={`font-bold ${d.isUser ? 'text-white' : 'text-zinc-400'}`}>{d.name.split(' ').pop().toUpperCase()}</span>
-                  </div>
-                  <span className="text-[8px] font-mono text-zinc-600 italic">{d.team}</span>
+    <div id="app" class="max-w-7xl mx-auto">
+        <!-- HUD SUPERIOR -->
+        <header class="flex flex-wrap justify-between items-center mb-6 glass-panel p-6 rounded-3xl shadow-2xl">
+            <div class="flex items-center gap-5">
+                <div class="w-14 h-14 ferrari-gradient rounded-2xl flex items-center justify-center font-black italic text-2xl shadow-lg shadow-red-600/30">F1</div>
+                <div>
+                    <h1 class="text-2xl font-black italic tracking-tighter uppercase">Scuderia <span class="text-red-600">Ferrari</span></h1>
+                    <div class="flex items-center gap-3 mt-1">
+                        <span id="race-counter" class="text-[10px] bg-zinc-800 px-2 py-0.5 rounded text-zinc-400 font-bold uppercase tracking-widest">GP 1/10</span>
+                        <span id="weather-display" class="flex items-center gap-1 text-[10px] font-bold text-blue-400 uppercase">
+                            <i class="fas fa-sun text-yellow-500"></i> SOLEADO
+                        </span>
+                    </div>
                 </div>
-              ))}
             </div>
-          </div>
+            
+            <div class="flex gap-12 mt-4 md:mt-0">
+                <div class="text-center">
+                    <p class="text-[10px] text-zinc-500 font-black uppercase tracking-widest mb-1">Vuelta Actual</p>
+                    <div class="flex items-center justify-center gap-2">
+                        <i class="fas fa-stopwatch text-red-500"></i>
+                        <p class="text-2xl font-black font-mono"><span id="current-lap">1</span> <span class="text-xs text-zinc-600">/ 15</span></p>
+                    </div>
+                </div>
+                <div class="text-center">
+                    <p class="text-[10px] text-zinc-500 font-black uppercase tracking-widest mb-1">Puntos Escudería</p>
+                    <p id="total-team-points" class="text-2xl font-black text-yellow-500">0</p>
+                </div>
+            </div>
+        </header>
 
-          {/* Área Principal de Gestión */}
-          <div className="lg:col-span-6 space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {['ham', 'lec'].map(id => {
-                const driver = livePositions.find(d => d.id === id) || { name: id === 'ham' ? 'Hamilton' : 'Leclerc', currentPos: '--' };
-                const state = userDrivers[id];
-                return (
-                  <div key={id} className={`bg-zinc-900 p-6 rounded-3xl border-b-4 ${id === 'ham' ? 'border-red-600' : 'border-red-800'}`}>
-                    <div className="flex justify-between items-start mb-6">
-                      <div>
-                        <p className="text-xl font-black italic uppercase">{driver.name.split(' ').pop()}</p>
-                        <p className="text-[10px] text-zinc-500 font-bold">POSICIÓN ACTUAL: <span className="text-white">P{driver.currentPos}</span></p>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-[9px] text-zinc-500 font-bold uppercase mb-1">Neumático</p>
-                        <div className="flex items-center gap-2">
-                           <span className={`text-lg font-black ${state.tireHealth < 25 ? 'text-red-500 animate-pulse' : 'text-green-500'}`}>{state.tireHealth}%</span>
-                           <span className="text-[8px] bg-zinc-800 px-2 py-1 rounded-full font-black">{state.tireType}</span>
+        <!-- PANTALLA DE CARRERA -->
+        <main id="race-screen" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- MONITOR DE TIEMPOS (IZQUIERDA) -->
+            <section class="lg:col-span-3 glass-panel rounded-3xl overflow-hidden flex flex-col h-[700px]">
+                <div class="p-4 bg-zinc-800/50 border-b border-zinc-700 flex justify-between items-center">
+                    <h3 class="text-[10px] font-black uppercase tracking-widest text-zinc-400">Timing Monitor</h3>
+                    <div class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                </div>
+                <div id="timing-list" class="flex-1 overflow-y-auto p-2 space-y-1 custom-scrollbar">
+                    <!-- Dinámico -->
+                </div>
+            </section>
+
+            <!-- GESTIÓN CENTRAL -->
+            <section class="lg:col-span-6 space-y-6">
+                <!-- PILOTOS FERRARI -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- HAMILTON -->
+                    <div class="glass-panel p-6 rounded-3xl border-b-4 border-red-600">
+                        <div class="flex justify-between items-start mb-6">
+                            <div>
+                                <p class="text-xl font-black italic uppercase">Hamilton</p>
+                                <p class="text-[10px] text-zinc-500 font-bold uppercase">Posición: <span id="ham-pos" class="text-white">P3</span></p>
+                            </div>
+                            <div class="text-right">
+                                <p class="text-[9px] text-zinc-500 font-bold uppercase mb-1">Goma / Salud</p>
+                                <div class="flex items-center gap-2">
+                                    <span id="ham-tire-health" class="text-lg font-black text-green-500">100%</span>
+                                    <span id="ham-tire-type" class="text-[8px] bg-zinc-800 px-2 py-1 rounded-full font-black">SOFT</span>
+                                </div>
+                            </div>
                         </div>
-                      </div>
+                        <div class="space-y-4">
+                            <div class="flex gap-1 bg-black/30 p-1 rounded-xl">
+                                <button onclick="setEngine('ham', 'Ahorro')" class="engine-btn-ham flex-1 py-2 rounded-lg text-[9px] font-black transition-all text-zinc-500">AHORRO</button>
+                                <button onclick="setEngine('ham', 'Balanceado')" class="engine-btn-ham flex-1 py-2 rounded-lg text-[9px] font-black transition-all bg-red-600 text-white">BAL</button>
+                                <button onclick="setEngine('ham', 'Push')" class="engine-btn-ham flex-1 py-2 rounded-lg text-[9px] font-black transition-all text-zinc-500">PUSH</button>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button onclick="pitStop('ham', 'Soft')" class="bg-zinc-800 py-2 rounded-xl text-[8px] font-bold hover:bg-red-600 uppercase transition-colors">Pit Soft 🔴</button>
+                                <button onclick="pitStop('ham', 'Medium')" class="bg-zinc-800 py-2 rounded-xl text-[8px] font-bold hover:bg-yellow-600 uppercase transition-colors">Pit Med 🟡</button>
+                            </div>
+                        </div>
                     </div>
-
-                    <div className="space-y-4">
-                      <div className="flex gap-1 bg-black/30 p-1 rounded-xl">
-                        {['Ahorro', 'Balanceado', 'Push'].map(m => (
-                          <button key={m} onClick={() => setUserDrivers(prev => ({...prev, [id]: {...prev[id], engineMode: m}}))}
-                            className={`flex-1 py-2 rounded-lg text-[9px] font-black transition-all ${state.engineMode === m ? 'bg-red-600 text-white shadow-lg shadow-red-600/20' : 'text-zinc-500'}`}>
-                            {m.toUpperCase()}
-                          </button>
-                        ))}
-                      </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        {['Soft', 'Medium', 'Hard', 'Inter'].map(t => (
-                          <button key={t} onClick={() => handlePitStop(id, t)} disabled={!raceStarted} className="bg-zinc-800 py-2 rounded-xl text-[8px] font-bold hover:bg-zinc-700 transition-colors uppercase">Pit {t}</button>
-                        ))}
-                      </div>
+                    <!-- LECLERC -->
+                    <div class="glass-panel p-6 rounded-3xl border-b-4 border-red-900">
+                        <div class="flex justify-between items-start mb-6">
+                            <div>
+                                <p class="text-xl font-black italic uppercase">Leclerc</p>
+                                <p class="text-[10px] text-zinc-500 font-bold uppercase">Posición: <span id="lec-pos" class="text-white">P4</span></p>
+                            </div>
+                            <div class="text-right">
+                                <p class="text-[9px] text-zinc-500 font-bold uppercase mb-1">Goma / Salud</p>
+                                <div class="flex items-center gap-2">
+                                    <span id="lec-tire-health" class="text-lg font-black text-green-500">100%</span>
+                                    <span id="lec-tire-type" class="text-[8px] bg-zinc-800 px-2 py-1 rounded-full font-black">SOFT</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="space-y-4">
+                            <div class="flex gap-1 bg-black/30 p-1 rounded-xl">
+                                <button onclick="setEngine('lec', 'Ahorro')" class="engine-btn-lec flex-1 py-2 rounded-lg text-[9px] font-black transition-all text-zinc-500">AHORRO</button>
+                                <button onclick="setEngine('lec', 'Balanceado')" class="engine-btn-lec flex-1 py-2 rounded-lg text-[9px] font-black transition-all bg-red-600 text-white">BAL</button>
+                                <button onclick="setEngine('lec', 'Push')" class="engine-btn-lec flex-1 py-2 rounded-lg text-[9px] font-black transition-all text-zinc-500">PUSH</button>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button onclick="pitStop('lec', 'Soft')" class="bg-zinc-800 py-2 rounded-xl text-[8px] font-bold hover:bg-red-600 uppercase transition-colors">Pit Soft 🔴</button>
+                                <button onclick="pitStop('lec', 'Medium')" class="bg-zinc-800 py-2 rounded-xl text-[8px] font-bold hover:bg-yellow-600 uppercase transition-colors">Pit Med 🟡</button>
+                            </div>
+                        </div>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Pista Visual */}
-            <div className="bg-zinc-900/50 p-6 rounded-3xl border border-zinc-800 h-40 relative flex items-center shadow-inner overflow-hidden">
-                <div className="w-full h-1 bg-zinc-800 rounded-full relative">
-                  {livePositions.map(d => (
-                    <div key={d.id} className={`absolute top-1/2 -translate-y-1/2 w-4 h-4 rounded-sm border border-black transition-all duration-1000 ${d.isUser ? 'z-20 w-8 h-5 flex items-center justify-center text-[7px] font-black' : 'z-10'}`}
-                      style={{ left: `${(21 - d.currentPos) * 4.6}%`, backgroundColor: d.color }}>
-                      {d.isUser ? d.id.toUpperCase() : ''}
-                    </div>
-                  ))}
                 </div>
-                <div className="absolute bottom-4 left-6 text-[8px] font-bold text-zinc-600 uppercase tracking-widest">Meta / Sector 1</div>
-            </div>
-          </div>
 
-          {/* Controles de Carrera */}
-          <div className="lg:col-span-3 space-y-4">
-            {raceFinished ? (
-              <div className="bg-zinc-900 p-6 rounded-3xl border-2 border-green-500 shadow-2xl animate-in zoom-in">
-                <Flag className="text-green-500 mb-4 mx-auto" size={40} />
-                <h2 className="text-xl font-black italic text-center mb-6">GP FINALIZADO</h2>
-                <div className="space-y-2 mb-6">
-                  {lastRaceResults.slice(0, 5).map((r, i) => (
-                    <div key={r.id} className="flex justify-between text-[10px] border-b border-zinc-800 pb-1">
-                      <span>P{i+1} {r.name.split(' ').pop()}</span>
-                      <span className="font-bold text-yellow-500">+{pointsSystem[i] || 0} PTS</span>
+                <!-- PISTA VISUAL -->
+                <div class="glass-panel p-6 rounded-3xl border border-zinc-800 h-44 relative flex items-center shadow-inner overflow-hidden">
+                    <div class="w-full h-1 bg-zinc-800 rounded-full relative" id="track-line">
+                        <!-- Carritos dinámicos -->
                     </div>
-                  ))}
+                    <div class="absolute bottom-4 left-6 text-[8px] font-bold text-zinc-600 uppercase tracking-widest italic">Línea de Meta / Sector 1</div>
                 </div>
-                <button onClick={() => { setCurrentRace(prev => prev + 1); setRaceFinished(false); }} 
-                  className="w-full bg-green-600 py-4 rounded-2xl font-black uppercase text-xs hover:bg-green-700">Siguiente Gran Premio</button>
-              </div>
-            ) : !raceStarted ? (
-              <button onClick={startNextRace} className="w-full bg-red-600 py-12 rounded-3xl font-black text-2xl italic uppercase shadow-xl shadow-red-900/20 hover:scale-[1.02] transition-transform">LARGADA GP {currentRace}</button>
-            ) : (
-              <button onClick={simulateLap} className="w-full bg-white text-black py-8 rounded-3xl font-black text-lg italic uppercase flex flex-col items-center justify-center gap-1 hover:bg-zinc-200 transition-colors">
-                <FastForward size={24} />
-                <span className="text-[10px]">Próxima Vuelta</span>
-              </button>
-            )}
+            </section>
 
-            <div className="bg-zinc-900 p-5 rounded-3xl border border-zinc-800 h-[300px] relative">
-              <p className="text-[10px] font-black text-zinc-600 uppercase mb-4 border-b border-zinc-800 pb-2 tracking-widest italic">Pit Wall Communications</p>
-              <div className="space-y-2 overflow-y-auto h-[200px] pr-2 custom-scrollbar">
-                {messages.map((m, i) => (
-                  <div key={i} className={`text-[10px] font-medium ${m.type === 'error' ? 'text-red-400' : m.type === 'warning' ? 'text-yellow-400' : m.type === 'success' ? 'text-green-400' : 'text-zinc-500'}`}>
-                    <span className="opacity-30 mr-1">[{lap}]</span> {m.text}
-                  </div>
-                ))}
-              </div>
+            <!-- CONTROLES Y RADIO (DERECHA) -->
+            <section class="lg:col-span-3 space-y-4">
+                <div id="action-area">
+                    <button id="btn-start" onclick="startRace()" class="w-full ferrari-gradient py-12 rounded-3xl font-black text-2xl italic uppercase shadow-xl hover:scale-[1.02] transition-all">LARGADA GP</button>
+                </div>
+
+                <div class="glass-panel p-5 rounded-3xl border border-zinc-800 h-[300px] relative">
+                    <p class="text-[10px] font-black text-zinc-600 uppercase mb-4 border-b border-zinc-800 pb-2 tracking-widest italic">Radio Ferrari</p>
+                    <div id="radio-log" class="space-y-2 overflow-y-auto h-[200px] pr-2 custom-scrollbar text-[10px]">
+                        <div class="text-zinc-500"><span class="opacity-30 mr-1">[0]</span> Esperando confirmación de salida...</div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- PANTALLA DE RESULTADOS DE TEMPORADA (OCULTA POR DEFECTO) -->
+        <section id="season-results" class="hidden grid grid-cols-1 md:grid-cols-2 gap-8 animate-in fade-in slide-in-from-bottom-10">
+            <!-- Pilotos -->
+            <div class="glass-panel rounded-[2.5rem] p-8 border border-zinc-800 shadow-2xl">
+                <div class="flex items-center gap-4 mb-8">
+                    <div class="p-3 bg-red-600 rounded-xl"><i class="fas fa-list text-white"></i></div>
+                    <h2 class="text-2xl font-black italic uppercase tracking-tighter">Mundial de Pilotos 2025</h2>
+                </div>
+                <div id="final-drivers-list" class="space-y-2 max-h-[600px] overflow-y-auto pr-3 custom-scrollbar"></div>
             </div>
-          </div>
 
+            <!-- Constructores -->
+            <div class="glass-panel rounded-[2.5rem] p-8 border border-zinc-800 shadow-2xl">
+                <div class="flex items-center gap-4 mb-8">
+                    <div class="p-3 bg-yellow-500 rounded-xl text-black"><i class="fas fa-users"></i></div>
+                    <h2 class="text-2xl font-black italic uppercase tracking-tighter">Copa de Constructores</h2>
+                </div>
+                <div id="final-teams-list" class="space-y-3"></div>
+                <div class="pt-8">
+                    <button onclick="location.reload()" class="w-full bg-white text-black py-5 rounded-2xl font-black uppercase text-xs tracking-widest hover:bg-zinc-300 transition-all">Nueva Temporada 2026</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- MODAL RESULTADOS CARRERA -->
+        <div id="race-modal" class="fixed inset-0 bg-black/90 z-50 hidden flex items-center justify-center p-4">
+            <div class="glass-panel max-w-md w-full p-8 rounded-[2.5rem] border-2 border-green-500 text-center">
+                <i class="fas fa-flag-checkered text-green-500 text-5xl mb-4"></i>
+                <h2 class="text-2xl font-black italic uppercase mb-6">Resultados GP <span id="modal-gp-num">1</span></h2>
+                <div id="modal-results-list" class="space-y-2 text-left mb-8"></div>
+                <button onclick="closeRaceModal()" class="w-full ferrari-gradient py-4 rounded-2xl font-black uppercase text-xs">Continuar Temporada</button>
+            </div>
         </div>
-      ) : (
-        /* CLASIFICACIÓN FINAL DE TEMPORADA */
-        <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-8 animate-in fade-in slide-in-from-bottom-10 duration-1000">
-          
-          {/* Clasificación Pilotos */}
-          <div className="bg-zinc-900 rounded-[2.5rem] p-8 border border-zinc-800 shadow-2xl">
-            <div className="flex items-center gap-4 mb-8">
-              <div className="p-3 bg-red-600 rounded-xl"><List size={24} /></div>
-              <h2 className="text-2xl font-black italic uppercase tracking-tighter">Mundial de Pilotos 2025</h2>
-            </div>
-            <div className="space-y-2 max-h-[600px] overflow-y-auto pr-3 custom-scrollbar">
-              {standings.sort((a,b) => b.points - a.points).map((d, i) => (
-                <div key={d.id} className={`flex items-center justify-between p-4 rounded-2xl border ${d.isUser ? 'bg-red-600/10 border-red-500 shadow-lg shadow-red-900/10' : 'bg-black/20 border-zinc-800'}`}>
-                  <div className="flex items-center gap-4">
-                    <span className={`text-sm font-black w-6 ${i < 3 ? 'text-yellow-500' : 'text-zinc-600'}`}>{i + 1}</span>
-                    <div className="w-1.5 h-6 rounded-full" style={{ backgroundColor: d.color }}></div>
-                    <div>
-                      <p className={`text-sm font-black uppercase ${d.isUser ? 'text-white' : 'text-zinc-300'}`}>{d.name}</p>
-                      <p className="text-[10px] font-bold text-zinc-600 uppercase">{d.team}</p>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-xl font-black italic font-mono">{d.points}</span>
-                    <span className="text-[8px] font-black text-zinc-700 ml-1 uppercase">pts</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Clasificación Constructores */}
-          <div className="bg-zinc-900 rounded-[2.5rem] p-8 border border-zinc-800 shadow-2xl">
-            <div className="flex items-center gap-4 mb-8">
-              <div className="p-3 bg-yellow-500 rounded-xl text-black"><Users size={24} /></div>
-              <h2 className="text-2xl font-black italic uppercase tracking-tighter">Copa de Constructores</h2>
-            </div>
-            <div className="space-y-3">
-              {constructorStandings.map((c, i) => (
-                <div key={i} className={`flex items-center justify-between p-5 rounded-[1.5rem] border ${c.name === 'Ferrari' ? 'bg-red-600/20 border-red-500 shadow-xl' : 'bg-black/30 border-zinc-800'}`}>
-                  <div className="flex items-center gap-5">
-                    <span className="text-lg font-black text-zinc-700">{i + 1}</span>
-                    <p className="font-black uppercase tracking-widest text-sm">{c.name}</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-3xl font-black italic text-white font-mono leading-none">{c.points}</p>
-                    <p className="text-[10px] font-black text-zinc-600 uppercase mt-1">Total Puntos</p>
-                  </div>
-                </div>
-              ))}
-              <div className="pt-8">
-                <button onClick={() => window.location.reload()} className="w-full bg-white text-black py-5 rounded-2xl font-black uppercase text-xs tracking-widest hover:bg-zinc-300 transition-all">Nueva Temporada 2026</button>
-              </div>
-            </div>
-          </div>
-
-        </div>
-      )}
     </div>
-  );
-};
 
-export default App;
+    <script>
+        // --- DATA ---
+        const GRID_2025 = [
+            { id: 'ver', name: 'Max Verstappen', team: 'Red Bull', points: 0, color: '#0600EF' },
+            { id: 'law', name: 'Liam Lawson', team: 'Red Bull', points: 0, color: '#0600EF' },
+            { id: 'ham', name: 'Lewis Hamilton', team: 'Ferrari', points: 0, color: '#DC0000', isUser: true },
+            { id: 'lec', name: 'Charles Leclerc', team: 'Ferrari', points: 0, color: '#DC0000', isUser: true },
+            { id: 'nor', name: 'Lando Norris', team: 'McLaren', points: 0, color: '#FF8700' },
+            { id: 'pia', name: 'Oscar Piastri', team: 'McLaren', points: 0, color: '#FF8700' },
+            { id: 'rus', name: 'George Russell', team: 'Mercedes', points: 0, color: '#00D2BE' },
+            { id: 'ant', name: 'Kimi Antonelli', team: 'Mercedes', points: 0, color: '#00D2BE' },
+            { id: 'alo', name: 'Fernando Alonso', team: 'Aston Martin', points: 0, color: '#006F62' },
+            { id: 'str', name: 'Lance Stroll', team: 'Aston Martin', points: 0, color: '#006F62' },
+            { id: 'gas', name: 'Pierre Gasly', team: 'Alpine', points: 0, color: '#0090FF' },
+            { id: 'doo', name: 'Jack Doohan', team: 'Alpine', points: 0, color: '#0090FF' },
+            { id: 'hul', name: 'Nico Hulkenberg', team: 'Sauber', points: 0, color: '#52E252' },
+            { id: 'bor', name: 'Gabriel Bortoleto', team: 'Sauber', points: 0, color: '#52E252' },
+            { id: 'tsu', name: 'Yuki Tsunoda', team: 'Racing Bulls', points: 0, color: '#0031FF' },
+            { id: 'had', name: 'Isack Hadjar', team: 'Racing Bulls', points: 0, color: '#0031FF' },
+            { id: 'oco', name: 'Esteban Ocon', team: 'Haas', points: 0, color: '#FFFFFF' },
+            { id: 'bea', name: 'Oliver Bearman', team: 'Haas', points: 0, color: '#FFFFFF' },
+            { id: 'alb', name: 'Alexander Albon', team: 'Williams', points: 0, color: '#005AFF' },
+            { id: 'sai', name: 'Carlos Sainz', team: 'Williams', points: 0, color: '#005AFF' },
+        ];
+
+        const POINTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
+
+        // --- STATE ---
+        let currentRace = 1;
+        let standings = JSON.parse(JSON.stringify(GRID_2025));
+        let lap = 1;
+        let weather = "Soleado";
+        let trackCondition = "Seco";
+        let livePositions = [];
+        let isRaceActive = false;
+
+        let userDrivers = {
+            ham: { tireHealth: 100, tireType: 'SOFT', engineMode: 'Balanceado' },
+            lec: { tireHealth: 100, tireType: 'SOFT', engineMode: 'Balanceado' }
+        };
+
+        // --- DOM ELEMENTS ---
+        const timingList = document.getElementById('timing-list');
+        const trackLine = document.getElementById('track-line');
+        const radioLog = document.getElementById('radio-log');
+        const actionArea = document.getElementById('action-area');
+
+        // --- LOGIC ---
+        function addRadioMessage(text, type = 'zinc-500') {
+            const colors = { error: 'text-red-400', warning: 'text-yellow-400', success: 'text-green-400', system: 'text-zinc-500' };
+            const div = document.createElement('div');
+            div.className = `${colors[type] || colors.system} font-medium animate-in fade-in`;
+            div.innerHTML = `<span class="opacity-30 mr-1">[${lap}]</span> ${text}`;
+            radioLog.prepend(div);
+        }
+
+        function updateUI() {
+            document.getElementById('race-counter').innerText = `GP ${currentRace}/10`;
+            document.getElementById('current-lap').innerText = lap;
+            
+            // Hamilton UI
+            document.getElementById('ham-pos').innerText = `P${getPosition('ham')}`;
+            document.getElementById('ham-tire-health').innerText = `${userDrivers.ham.tireHealth}%`;
+            document.getElementById('ham-tire-health').className = `text-lg font-black ${userDrivers.ham.tireHealth < 30 ? 'text-red-500 animate-pulse' : 'text-green-500'}`;
+            document.getElementById('ham-tire-type').innerText = userDrivers.ham.tireType;
+
+            // Leclerc UI
+            document.getElementById('lec-pos').innerText = `P${getPosition('lec')}`;
+            document.getElementById('lec-tire-health').innerText = `${userDrivers.lec.tireHealth}%`;
+            document.getElementById('lec-tire-health').className = `text-lg font-black ${userDrivers.lec.tireHealth < 30 ? 'text-red-500 animate-pulse' : 'text-green-500'}`;
+            document.getElementById('lec-tire-type').innerText = userDrivers.lec.tireType;
+
+            // Weather UI
+            const wIcon = trackCondition === 'Seco' ? 'fa-sun text-yellow-500' : 'fa-cloud-rain text-blue-400';
+            document.getElementById('weather-display').innerHTML = `<i class="fas ${wIcon}"></i> ${weather.toUpperCase()}`;
+            document.getElementById('weather-display').className = `flex items-center gap-1 text-[10px] font-bold ${trackCondition === 'Mojado' ? 'text-blue-400' : 'text-zinc-400'} uppercase`;
+
+            renderTiming();
+            renderTrack();
+            updateTeamPoints();
+        }
+
+        function getPosition(id) {
+            const found = livePositions.find(p => p.id === id);
+            return found ? found.currentPos : '--';
+        }
+
+        function renderTiming() {
+            timingList.innerHTML = '';
+            [...livePositions].sort((a,b) => a.currentPos - b.currentPos).forEach((d, i) => {
+                const div = document.createElement('div');
+                div.className = `flex items-center justify-between p-2 rounded-lg text-[10px] ${d.isUser ? 'bg-red-600/20 border border-red-500/50' : 'bg-zinc-950/40'}`;
+                div.innerHTML = `
+                    <div class="flex items-center gap-2">
+                        <span class="font-mono w-4 text-zinc-600">${i + 1}</span>
+                        <div class="w-1 h-3" style="background-color: ${d.color}"></div>
+                        <span class="font-bold ${d.isUser ? 'text-white' : 'text-zinc-400'}">${d.name.split(' ').pop().toUpperCase()}</span>
+                    </div>
+                    <span class="text-[8px] font-mono text-zinc-600 italic">${d.team}</span>
+                `;
+                timingList.appendChild(div);
+            });
+        }
+
+        function renderTrack() {
+            trackLine.innerHTML = '';
+            livePositions.forEach(d => {
+                const car = document.createElement('div');
+                car.className = `absolute top-1/2 -translate-y-1/2 rounded-sm border border-black car-transition ${d.isUser ? 'z-20 w-8 h-5 flex items-center justify-center text-[7px] font-black' : 'w-4 h-4 z-10'}`;
+                car.style.left = `${(21 - d.currentPos) * 4.6}%`;
+                car.style.backgroundColor = d.color;
+                if(d.isUser) car.innerText = d.id.toUpperCase();
+                trackLine.appendChild(car);
+            });
+        }
+
+        function updateTeamPoints() {
+            const ferrari = standings.filter(d => d.team === 'Ferrari');
+            const total = ferrari.reduce((acc, curr) => acc + curr.points, 0);
+            document.getElementById('total-team-points').innerText = total;
+        }
+
+        function setEngine(id, mode) {
+            userDrivers[id].engineMode = mode;
+            const btns = document.querySelectorAll(`.engine-btn-${id}`);
+            btns.forEach(b => {
+                b.classList.remove('bg-red-600', 'text-white');
+                b.classList.add('text-zinc-500');
+                if(b.innerText === mode.toUpperCase() || (mode === 'Balanceado' && b.innerText === 'BAL')) {
+                    b.classList.add('bg-red-600', 'text-white');
+                    b.classList.remove('text-zinc-500');
+                }
+            });
+            addRadioMessage(`${id === 'ham' ? 'Lewis' : 'Charles'} motor en modo ${mode}.`, 'system');
+        }
+
+        function pitStop(id, tire) {
+            if(!isRaceActive) return;
+            userDrivers[id].tireType = tire.toUpperCase();
+            userDrivers[id].tireHealth = 100;
+            const driver = livePositions.find(d => d.id === id);
+            driver.currentPos = Math.min(20, driver.currentPos + 3);
+            addRadioMessage(`BOX BOX: ${id === 'ham' ? 'Lewis' : 'Charles'} monta ${tire}.`, 'success');
+            updateUI();
+        }
+
+        function startRace() {
+            isRaceActive = true;
+            lap = 1;
+            livePositions = [...standings].sort(() => Math.random() - 0.5).map((d, i) => ({...d, currentPos: i + 1}));
+            userDrivers.ham.tireHealth = 100;
+            userDrivers.lec.tireHealth = 100;
+            
+            actionArea.innerHTML = `
+                <button onclick="nextLap()" class="w-full bg-white text-black py-8 rounded-3xl font-black text-lg italic uppercase flex flex-col items-center justify-center gap-1 hover:bg-zinc-200 transition-colors">
+                    <i class="fas fa-forward"></i>
+                    <span class="text-[10px]">Próxima Vuelta</span>
+                </button>
+            `;
+            addRadioMessage(`GP ${currentRace} Iniciado. ¡Lights out and away we go!`, 'success');
+            updateUI();
+        }
+
+        function nextLap() {
+            if (lap >= 15) {
+                finishRace();
+                return;
+            }
+            lap++;
+
+            // Clima
+            if (Math.random() < 0.12) {
+                const list = ["Soleado", "Nublado", "Lluvia Ligera", "Lluvia Intensa"];
+                weather = list[Math.floor(Math.random() * list.length)];
+                trackCondition = weather.includes("Lluvia") ? "Mojado" : "Seco";
+                addRadioMessage(`Alerta Clima: ${weather}`, 'warning');
+            }
+
+            // Lógica de posiciones
+            livePositions = livePositions.map(d => {
+                let perf = Math.random() * 10;
+                if (d.isUser) {
+                    const u = userDrivers[d.id];
+                    if (u.engineMode === 'Push') perf += 2.5;
+                    if (u.tireHealth < 25) perf -= 4;
+                    const correct = (trackCondition === 'Seco' && u.tireType !== 'INTER') || (trackCondition === 'Mojado' && u.tireType === 'INTER');
+                    if (!correct) perf -= 7;
+                    u.tireHealth = Math.max(0, u.tireHealth - (u.engineMode === 'Push' ? 9 : 6));
+                }
+                return { ...d, score: perf - (d.currentPos * 0.4) };
+            });
+
+            livePositions.sort((a,b) => b.score - a.score);
+            livePositions.forEach((d, i) => d.currentPos = i + 1);
+
+            updateUI();
+        }
+
+        function finishRace() {
+            isRaceActive = false;
+            const results = [...livePositions].sort((a,b) => a.currentPos - b.currentPos);
+            
+            // Actualizar puntos
+            standings = standings.map(driver => {
+                const res = results.find(r => r.id === driver.id);
+                const pts = POINTS[res.currentPos - 1] || 0;
+                return { ...driver, points: driver.points + pts };
+            });
+
+            showRaceModal(results);
+        }
+
+        function showRaceModal(results) {
+            const modal = document.getElementById('race-modal');
+            const list = document.getElementById('modal-results-list');
+            document.getElementById('modal-gp-num').innerText = currentRace;
+            list.innerHTML = '';
+            
+            results.slice(0, 10).forEach((r, i) => {
+                const div = document.createElement('div');
+                div.className = "flex justify-between text-xs border-b border-zinc-800 pb-1";
+                div.innerHTML = `<span>P${i+1} ${r.name}</span> <span class="font-bold text-yellow-500">+${POINTS[i]} PTS</span>`;
+                list.appendChild(div);
+            });
+
+            modal.classList.remove('hidden');
+        }
+
+        function closeRaceModal() {
+            document.getElementById('race-modal').classList.add('hidden');
+            if (currentRace >= 10) {
+                showSeasonFinal();
+            } else {
+                currentRace++;
+                actionArea.innerHTML = `<button id="btn-start" onclick="startRace()" class="w-full ferrari-gradient py-12 rounded-3xl font-black text-2xl italic uppercase shadow-xl hover:scale-[1.02] transition-all">LARGADA GP ${currentRace}</button>`;
+                lap = 1;
+                updateUI();
+            }
+        }
+
+        function showSeasonFinal() {
+            document.getElementById('race-screen').classList.add('hidden');
+            document.getElementById('season-results').classList.remove('hidden');
+            
+            const driversList = document.getElementById('final-drivers-list');
+            const teamsList = document.getElementById('final-teams-list');
+
+            // Render Pilotos
+            driversList.innerHTML = '';
+            [...standings].sort((a,b) => b.points - a.points).forEach((d, i) => {
+                const div = document.createElement('div');
+                div.className = `flex items-center justify-between p-4 rounded-2xl border ${d.isUser ? 'bg-red-600/10 border-red-500 shadow-lg' : 'bg-black/20 border-zinc-800'}`;
+                div.innerHTML = `
+                    <div class="flex items-center gap-4">
+                        <span class="text-sm font-black w-6 ${i < 3 ? 'text-yellow-500' : 'text-zinc-600'}">${i + 1}</span>
+                        <div class="w-1.5 h-6 rounded-full" style="background-color: ${d.color}"></div>
+                        <div>
+                            <p class="text-sm font-black uppercase ${d.isUser ? 'text-white' : 'text-zinc-300'}">${d.name}</p>
+                            <p class="text-[10px] font-bold text-zinc-600 uppercase">${d.team}</p>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-xl font-black italic font-mono">${d.points}</span>
+                        <span class="text-[8px] font-black text-zinc-700 ml-1 uppercase">pts</span>
+                    </div>
+                `;
+                driversList.appendChild(div);
+            });
+
+            // Render Equipos
+            teamsList.innerHTML = '';
+            const teams = {};
+            standings.forEach(d => teams[d.team] = (teams[d.team] || 0) + d.points);
+            Object.entries(teams).sort((a,b) => b[1] - a[1]).forEach(([name, pts], i) => {
+                const div = document.createElement('div');
+                div.className = `flex items-center justify-between p-5 rounded-[1.5rem] border ${name === 'Ferrari' ? 'bg-red-600/20 border-red-500 shadow-xl' : 'bg-black/30 border-zinc-800'}`;
+                div.innerHTML = `
+                    <div class="flex items-center gap-5">
+                        <span class="text-lg font-black text-zinc-700">${i + 1}</span>
+                        <p class="font-black uppercase tracking-widest text-sm">${name}</p>
+                    </div>
+                    <div class="text-right">
+                        <p class="text-3xl font-black italic text-white font-mono leading-none">${pts}</p>
+                    </div>
+                `;
+                teamsList.appendChild(div);
+            });
+        }
+
+        // Inicializar
+        livePositions = [...standings].map((d, i) => ({...d, currentPos: i + 1}));
+        updateUI();
+    </script>
+</body>
+</html>
